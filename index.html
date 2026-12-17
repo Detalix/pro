@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Detalix — O‘zbekiston Chevrolet / GM 3D Simulyator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #050a14; color: #e2e8f0; overflow: hidden; }
+    #canvas-container { position: fixed; inset: 0; }
+
+    .screen { position: fixed; inset: 0; z-index: 20; display: none; }
+    .screen.active { display: flex; }
+
+    /* 1-OYNA: MASHINA TANLASH */
+    #garageScreen.active {
+      flex-direction: column; justify-content: center; align-items: center; padding: 24px;
+      background: radial-gradient(circle at top, rgba(14, 165, 233, 0.16), rgba(5, 10, 20, 0.96) 65%);
+    }
+    .garage-box { width: 100%; max-width: 920px; }
+    .garage-top { margin-bottom: 18px; }
+    .garage-top h1 { font-size: 24px; color: #f8fafc; }
+    .garage-top p { font-size: 13.5px; color: #94a3b8; margin-top: 4px; }
+
+    .car-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px;
+      max-height: 58vh; overflow-y: auto; padding-right: 4px;
+    }
+    .car-card {
+      text-align: left; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px; padding: 14px; cursor: pointer; color: #e2e8f0; transition: 0.18s;
+    }
+    .car-card:hover { border-color: rgba(56, 189, 248, 0.55); transform: translateY(-2px); }
+    .car-card.selected { background: rgba(2, 132, 199, 0.28); border-color: #38bdf8; }
+    .car-tag { font-size: 10.5px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .car-name { font-size: 16px; font-weight: 700; color: #fff; margin: 4px 0; }
+    .car-spec { font-size: 12px; color: #94a3b8; }
+
+    .garage-footer {
+      margin-top: 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      background: rgba(9, 17, 32, 0.88); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 14px; padding: 12px 16px;
+    }
+    .primary-btn {
+      background: #0284c7; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 18px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .primary-btn:hover { background: #0369a1; }
+
+    /* 2-OYNA: BO'LIMLAR MENYUSI */
+    #modulesScreen.active {
+      flex-direction: column; justify-content: center; align-items: center; padding: 24px;
+      background: radial-gradient(circle at top, rgba(56, 189, 248, 0.14), rgba(5, 10, 20, 0.96) 70%);
+    }
+    .modules-box { width: 100%; max-width: 780px; }
+    .back-link {
+      background: rgba(15, 23, 42, 0.85); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; margin-bottom: 14px;
+    }
+    .modules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .module-card {
+      text-align: left; background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px; padding: 15px; cursor: pointer; color: #e2e8f0;
+    }
+    .module-card:hover { border-color: #38bdf8; }
+    .module-card h3 { font-size: 15px; color: #fff; margin: 4px 0; }
+    .module-card p { font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    .status-pill { display: inline-block; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; }
+    .status-ready { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .status-next { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+
+    /* 3D SAHNA HUD */
+    .hud { display: none; }
+    .hud.active { display: block; }
+
+    .header {
+      position: fixed; top: 14px; left: 16px; z-index: 10;
+      background: rgba(9, 17, 32, 0.82); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 12px; padding: 10px 14px;
+    }
+    .header h1 { font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 10px; background: rgba(56, 189, 248, 0.18); color: #38bdf8; padding: 2px 7px; border-radius: 999px; }
+    .header p { font-size: 12px; color: #94a3b8; margin-top: 3px; }
+    .hud-nav { display: flex; gap: 6px; margin-top: 8px; }
+    .hud-nav button {
+      background: rgba(15, 23, 42, 0.9); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 7px; padding: 4px 9px; font-size: 11.5px; cursor: pointer;
+    }
+    .hud-nav button:hover { border-color: #38bdf8; }
+
+    .part-selector {
+      position: fixed; top: 14px; right: 16px; z-index: 10; width: 196px; max-height: 76vh; overflow-y: auto;
+      background: rgba(9, 17, 32, 0.82); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 12px; padding: 10px;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .selector-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin-bottom: 2px; }
+    .part-btn {
+      text-align: left; background: rgba(15, 23, 42, 0.75); color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 8px; padding: 6px 9px; font-size: 12px; cursor: pointer;
+    }
+    .part-btn:hover { border-color: rgba(56, 189, 248, 0.45); color: #fff; }
+    .part-btn.active { background: rgba(2, 132, 199, 0.35); border-color: #38bdf8; color: #fff; font-weight: 600; }
+
+    .info-panel {
+      display: none; position: fixed; left: 16px; bottom: 72px; z-index: 12; width: 325px;
+      background: rgba(9, 17, 32, 0.9); backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px; padding: 14px;
+    }
+    .info-panel .tag { font-size: 11px; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .info-panel h2 { font-size: 15px; margin: 4px 0 6px; color: #f8fafc; }
+    .info-panel p { font-size: 12.5px; line-height: 1.45; color: #cbd5e1; }
+    .close-btn {
+      position: absolute; top: 10px; right: 10px; background: none; border: none;
+      color: #94a3b8; font-size: 14px; cursor: pointer;
+    }
+
+    .controls {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 10;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 96vw;
+      background: rgba(9, 17, 32, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 8px 10px;
+    }
+    .controls button {
+      background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.22); border-radius: 8px; padding: 6px 10px; font-size: 12px; cursor: pointer;
+    }
+    .controls button:hover { border-color: #38bdf8; }
+    .controls button.active { background: rgba(2, 132, 199, 0.4); border-color: #38bdf8; color: #fff; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <!-- 1-OYNA: MASHINA TANLASH -->
+  <div id="garageScreen" class="screen active">
+    <div class="garage-box">
+      <div class="garage-top">
+        <h1>1-bosqich: Avtomobil modelini tanlang</h1>
+        <p>O‘zbekistonda ishlab chiqarilgan Chevrolet / GM avtomobillari (keyingi bosqichlarda boshqa modellar ham qo‘shiladi).</p>
+      </div>
+      <div class="car-grid" id="carGrid"></div>
+      <div class="garage-footer">
+        <div>
+          <div style="font-size:12px;color:#94a3b8;">Tanlangan model:</div>
+          <div id="selectedCarLabel" style="font-size:14px;font-weight:700;color:#38bdf8;">Chevrolet Cobalt</div>
+        </div>
+        <button class="primary-btn" onclick="openModulesScreen()">Bo‘limlarga o‘tish →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2-OYNA: BO'LIMLAR MENYUSI -->
+  <div id="modulesScreen" class="screen">
+    <div class="modules-box">
+      <button class="back-link" onclick="openGarageScreen()">← Mashina tanlashga qaytish</button>
+      <div class="garage-top">
+        <h1 id="modulesCarTitle">Chevrolet Cobalt — Tizim bo‘limlari</h1>
+        <p id="modulesCarDesc">Kerakli mexanizm bo‘limini tanlang. Har bir qism alohida ko‘rib chiqiladi.</p>
+      </div>
+      <div class="modules-grid">
+        <button class="module-card" onclick="enterModule('engine_gearbox')">
+          <span class="status-pill status-ready">3D tayyor</span>
+          <h3>Motor va 5MT Gearbox</h3>
+          <p>Dvigatel qismlari, klapan/porshen harakati, N / 1–5 / R uzatmalar, sinxronizator va yarim o‘qlar.</p>
+        </button>
+        <button class="module-card" onclick="enterModule('drivetrain')">
+          <span class="status-pill status-next">Keyingi qadam</span>
+          <h3>Yurish va uzatish qismi</h3>
+          <p>Moment uzatish, differensial ishi, g‘ildirak aylanishi va uzatma nisbati simulyatsiyasi.</p>
+        </button>
+        <button class="module-card" onclick="enterModule('brakes')">
+          <span class="status-pill status-next">Keyingi qadam</span>
+          <h3>Tormoz tizimi</h3>
+          <p>Tormoz diski, support, kolodkalar, ABS va tormozlash paytida aylanishni sekinlatish.</p>
+        </button>
+        <button class="module-card" onclick="enterModule('steering_chassis')">
+          <span class="status-pill status-next">Keyingi qadam</span>
+          <h3>Rul va xadavoy qismi</h3>
+          <p>Rul burchagi, old g‘ildiraklar burilishi, richaglar va podveska harakati.</p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D SAHNA HUD -->
+  <div id="sceneHud" class="hud">
+    <div class="header">
+      <h1>
+        <span id="hudCarName">Chevrolet Cobalt</span>
+        <span class="badge" id="hudModuleName">MOTOR + 5MT GEARBOX</span>
+      </h1>
+      <p>Sichqoncha bilan aylantiring, yaqinlashtiring va detalga bosing.</p>
+      <div class="hud-nav">
+        <button onclick="openModulesScreen()">☰ Bo‘limlar</button>
+        <button onclick="openGarageScreen()">🚗 Mashina almashtirish</button>
+      </div>
+    </div>
+
+    <div class="part-selector">
+      <div class="selector-title">Dvigatel va Gearbox qismlari</div>
+      <button class="part-btn active" data-part="all" onclick="selectPart('all')">Barchasi</button>
+      <button class="part-btn" data-part="gearbox" onclick="selectPart('gearbox')">Gearbox (5MT + O‘qlar)</button>
+      <button class="part-btn" data-part="alternator" onclick="selectPart('alternator')">Generator</button>
+      <button class="part-btn" data-part="starter" onclick="selectPart('starter')">Starter</button>
+      <button class="part-btn" data-part="oilfilter" onclick="selectPart('oilfilter')">Moy filtri</button>
+      <button class="part-btn" data-part="sensors" onclick="selectPart('sensors')">DPKV Datchik</button>
+      <button class="part-btn" data-part="timing" onclick="selectPart('timing')">GRM va Zanjir</button>
+      <button class="part-btn" data-part="pump" onclick="selectPart('pump')">Suv nasosi (Pompa)</button>
+      <button class="part-btn" data-part="coils" onclick="selectPart('coils')">Katushka (COP)</button>
+      <button class="part-btn" data-part="injectors" onclick="selectPart('injectors')">Injektor va Rampa</button>
+      <button class="part-btn" data-part="intake" onclick="selectPart('intake')">Kiritish kollektori</button>
+      <button class="part-btn" data-part="exhaust" onclick="selectPart('exhaust')">Chiqarish kollektori</button>
+      <button class="part-btn" data-part="head" onclick="selectPart('head')">Kallak (GBTs)</button>
+      <button class="part-btn" data-part="valvetrain" onclick="selectPart('valvetrain')">2x Raspredval (16V)</button>
+      <button class="part-btn" data-part="piston" onclick="selectPart('piston')">Porshenlar</button>
+      <button class="part-btn" data-part="conrod" onclick="selectPart('conrod')">Shatunlar</button>
+      <button class="part-btn" data-part="crankshaft" onclick="selectPart('crankshaft')">Tirsakli val</button>
+      <button class="part-btn" data-part="flywheel" onclick="selectPart('flywheel')">Maxovik</button>
+      <button class="part-btn" data-part="sump" onclick="selectPart('sump')">Poddon</button>
+    </div>
+
+    <div class="info-panel" id="infoPanel">
+      <button class="close-btn" onclick="closeInfo()">✕</button>
+      <span class="tag" id="partCategory">Detal ma'lumoti</span>
+      <h2 id="partTitle">Detal nomi</h2>
+      <p id="partDesc">Detal haqida ma'lumot shu yerda chiqadi.</p>
+    </div>
+
+    <div class="controls">
+      <button id="btnRun" class="active" onclick="toggleEngine()">⏸ Motorni to'xtatish</button>
+      <button id="btnExplode" onclick="toggleExplode()">💥 Qismlarga ajratish</button>
+      <button id="btnInject" class="active" onclick="toggleSpray()">💧 Injektor purkash</button>
+      <button class="gear-btn" data-gear="N" onclick="setGear('N')">N</button>
+      <button class="gear-btn active" data-gear="1" onclick="setGear('1')">1</button>
+      <button class="gear-btn" data-gear="2" onclick="setGear('2')">2</button>
+      <button class="gear-btn" data-gear="3" onclick="setGear('3')">3</button>
+      <button class="gear-btn" data-gear="4" onclick="setGear('4')">4</button>
+      <button class="gear-btn" data-gear="5" onclick="setGear('5')">5</button>
+      <button class="gear-btn" data-gear="R" onclick="setGear('R')">R</button>
+      <button id="btnReset" onclick="resetView()">🔄 Asl holat</button>
+    </div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
